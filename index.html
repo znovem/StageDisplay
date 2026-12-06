@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#050608">
+<title>Stage Display</title>
+<style>
+:root{--bg:#050608;--ink:#f3efe4;--dim:#7d828c;--line:#1c1f26;--warn:#ffb020;--bad:#ff4a3a;--ok:#4ade80;--accent:#f3efe4;--fs:1}
+:root[data-theme=amber]{--ink:#ffd27a;--accent:#ffd27a}
+:root[data-theme=green]{--ink:#b8ffcf;--accent:#b8ffcf}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:"Avenir Next","SF Pro Rounded",ui-rounded,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#app{height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#app.mirror #cur,#app.mirror #nxt,#app.mirror #pic{transform:scaleY(-1)}
+header{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#clock{font-size:calc(22px*var(--fs));font-weight:600;letter-spacing:.02em}
+#title{flex:1;color:var(--dim);font-size:calc(16px*var(--fs));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#timer{font-size:calc(34px*var(--fs));font-weight:700;min-width:3.6ch;text-align:right;transition:color .2s}
+#timer.warn{color:var(--warn)}#timer.bad{color:var(--bad);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+#dot{width:12px;height:12px;border-radius:50%;background:var(--bad);flex:none}
+#dot.ok{background:var(--ok)}
+main{position:relative;display:flex;align-items:center;justify-content:center;padding:2vh 4vw;min-height:0}
+#cur{width:100%;text-align:center;font-weight:700;line-height:1.14;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--accent)}
+#pic{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+#cur.empty{color:var(--dim);font-weight:400;font-size:20px}
+footer{border-top:1px solid var(--line);padding:12px 18px 14px;min-height:0}
+footer.hide{display:none}
+#nxt{color:var(--dim);font-size:calc(22px*var(--fs));line-height:1.25;white-space:pre-wrap;max-height:22vh;overflow:hidden;text-align:center}
+#msg{position:absolute;inset:0 0 auto 0;margin:10px;padding:14px 18px;background:var(--bad);color:#fff;font-size:calc(30px*var(--fs));font-weight:700;text-align:center;border-radius:10px;animation:blink 1.2s steps(2) infinite;z-index:3}
+#msg[hidden]{display:none}
+#gear{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:#0c0e12cc;color:var(--dim);font-size:20px;z-index:5}
+#sheet{position:fixed;inset:auto 0 0 0;max-height:85%;overflow:auto;background:#0d1015;border-top:1px solid #2a2f3a;border-radius:16px 16px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s ease;z-index:6;-webkit-user-select:auto;user-select:auto}
+#sheet.open{transform:none}
+#sheet h2{font-size:18px;margin-bottom:12px}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+input[type=text],input[type=number],select{background:#161a21;color:var(--ink);border:1px solid #2a2f3a;border-radius:8px;padding:9px 10px;font-size:16px;width:55%}
+input[type=range]{width:55%}
+.row{display:flex;gap:10px;margin-top:14px}
+button.b{flex:1;padding:12px;border-radius:10px;border:1px solid #2a2f3a;background:#161a21;color:var(--ink);font-size:15px}
+button.p{background:var(--ink);color:#050608;border-color:transparent;font-weight:700}
+#err{color:var(--bad);font-size:13px;margin-top:10px;min-height:1em}
+@media(prefers-reduced-motion:reduce){#timer.bad,#msg{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><span id="clock">--:--</span><span id="title"></span><span id="timer"></span><span id="dot" title="Koneksi"></span></header>
+  <main><div id="msg" hidden></div><img id="pic" alt="" hidden><div id="cur" class="empty">Menunggu slide…</div></main>
+  <footer id="foot"><div id="nxt"></div></footer>
+</div>
+<button id="gear" aria-label="Pengaturan">⚙</button>
+<section id="sheet" aria-label="Pengaturan">
+  <h2>Pengaturan</h2>
+  <label>IP ProPresenter<input type="text" id="host" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="192.168.1.20"></label>
+  <label>Port API<input type="number" id="port" placeholder="50000"></label>
+  <label>Tampilan<select id="view"><option value="auto">Otomatis (gambar jika teks kosong)</option><option value="text">Teks saja</option><option value="img">Gambar slide saja</option></select></label>
+  <label>Ukuran teks<input type="range" id="fs" min="0.7" max="1.8" step="0.1"></label>
+  <label>Warna<select id="theme"><option value="white">Putih</option><option value="amber">Amber</option><option value="green">Hijau</option></select></label>
+  <label>Tampilkan slide berikutnya<input type="checkbox" id="showNext"></label>
+  <label>Mirror vertikal (teleprompter)<input type="checkbox" id="mirror"></label>
+  <label>Mode demo (tanpa ProPresenter)<input type="checkbox" id="demo"></label>
+  <div id="err"></div>
+  <div class="row"><button class="b" id="full">Layar penuh</button><button class="b p" id="save">Simpan &amp; sambung</button></div>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+const D={host:"",port:"50000",fs:"1",theme:"white",view:"auto",showNext:true,mirror:false,demo:false};
+let S={...D};
+try{Object.assign(S,JSON.parse(localStorage.getItem("stage-s")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("stage-s",JSON.stringify(S))}catch(e){}};
+
+function apply(){
+  document.documentElement.dataset.theme=S.theme;
+  document.documentElement.style.setProperty("--fs",S.fs);
+  $("app").classList.toggle("mirror",!!S.mirror);
+  $("foot").classList.toggle("hide",!S.showNext);
+  render();
+}
+function fit(){
+  const el=$("cur"),box=el.parentElement;
+  if(el.classList.contains("empty")){el.style.fontSize="";return}
+  let lo=14,hi=Math.min(220,box.clientHeight)*S.fs;
+  hi=Math.max(hi,lo);
+  for(let i=0;i<9;i++){
+    const m=(lo+hi)/2;el.style.fontSize=m+"px";
+    (el.scrollHeight>box.clientHeight-box.clientHeight*.04||el.scrollWidth>box.clientWidth)?hi=m:lo=m;
+  }
+  el.style.fontSize=lo+"px";
+}
+addEventListener("resize",fit);
+
+let lastText="",picUrl="";
+function render(){
+  const showPic=!!picUrl&&(S.view==="img"||(S.view==="auto"&&!lastText));
+  $("pic").hidden=!showPic;
+  $("cur").style.display=showPic?"none":"";
+  if(!showPic)fit();
+}
+function setPic(u){if(u===picUrl)return;picUrl=u;$("pic").src=u||"";render()}
+$("pic").onerror=()=>{picUrl="";$("pic").removeAttribute("src");render()};
+function setSlide(cur,next){
+  const el=$("cur"),t=(cur||"").trim();
+  lastText=t;
+  if(!t){el.className="empty";el.textContent="— kosong —";el.style.fontSize=""}
+  else{el.className="";el.textContent=t}
+  $("nxt").textContent=(next||"").trim();
+  render();
+}
+function fmtClock(){$("clock").textContent=new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",hour12:false}).replace(".",":")}
+setInterval(fmtClock,1000);fmtClock();
+
+function secs(s){
+  if(typeof s==="number")return s;
+  const m=String(s).match(/^(-)?(?:(\d+):)?(\d+):(\d+)/);
+  if(!m)return null;
+  const v=(+m[2]||0)*3600+ +m[3]*60+ +m[4];return m[1]?-v:v;
+}
+function setTimer(txt){
+  const t=$("timer");t.className="";
+  if(txt==null||txt===""){t.textContent="";return}
+  const v=secs(txt);
+  t.textContent=typeof txt==="number"?fmtSec(txt):String(txt).replace(/^0:/,"");
+  if(v!=null){if(v<0||v===0)t.className="bad";else if(v<=30)t.className="warn"}
+}
+const fmtSec=v=>{const a=Math.abs(v);return (v<0?"-":"")+Math.floor(a/60)+":"+String(a%60).padStart(2,"0")};
+function setMsg(m){const e=$("msg");e.hidden=!m;e.textContent=m||""}
+function online(ok,why){$("dot").className=ok?"ok":"";$("err").textContent=ok?"":(why||"")}
+
+/* ---- ProPresenter REST (7.9+) ---- */
+let timerPoll=0;
+async function api(p){
+  const c=new AbortController(),to=setTimeout(()=>c.abort(),2500);
+  try{
+    const r=await fetch(`http://${S.host}:${S.port}/v1/${p}`,{signal:c.signal});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return await r.json();
+  }finally{clearTimeout(to)}
+}
+async function poll(){
+  if(S.demo||!S.host)return;
+  try{
+    const s=await api("status/slide");
+    setSlide(s?.current?.text,s?.next?.text);
+    online(true);
+    api("presentation/slide_index").then(j=>{
+      const pi=j?.presentation_index,id=pi?.presentation_id?.uuid;
+      setPic(id!=null&&pi.index!=null?`http://${S.host}:${S.port}/v1/presentation/${id}/thumbnail/${pi.index}?quality=720`:"");
+    }).catch(()=>{});
+    if(timerPoll++%2===0){
+      api("timers/current").then(a=>{
+        const t=Array.isArray(a)?a.find(x=>x&&x.time!=null&&x.time!==""):null;
+        setTimer(t?t.time:"");
+      }).catch(()=>{});
+      api("stage/message").then(m=>setMsg(typeof m==="string"?m:(m?.message||""))).catch(()=>{});
+      api("presentation/active").then(p=>{$("title").textContent=p?.presentation?.id?.name||""}).catch(()=>{});
+    }
+  }catch(e){
+    online(false,"Gagal tersambung ke "+S.host+":"+S.port+". Cek IP/port, Network API aktif, dan satu WiFi. Jika tetap gagal, kemungkinan diblokir CORS browser.");
+  }
+}
+setInterval(poll,600);
+
+/* ---- Demo ---- */
+const demo=[["Amazing grace, how sweet the sound\nThat saved a wretch like me","I once was lost, but now am found"],["I once was lost, but now am found\nWas blind, but now I see",""],["","Amazing grace, how sweet the sound"]];
+let di=0,dt=125;
+const DEMOPIC="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#12303a"/><circle cx="8" cy="4.5" r="2.6" fill="#ffb020"/><rect y="6.2" width="16" height="2.8" fill="#0a1a20"/></svg>');
+setInterval(()=>{if(!S.demo)return;di=(di+1)%demo.length;setSlide(demo[di][0],demo[di][1]);setPic(di===2?DEMOPIC:"")},4000);
+setInterval(()=>{if(!S.demo)return;dt=dt<=-5?125:dt-1;setTimer(dt);$("title").textContent="Demo — Amazing Grace";setMsg(dt<20&&dt>10?"Wrap up — 1 lagu lagi":"");online(true)},1000);
+
+/* ---- UI ---- */
+const sheet=$("sheet");
+function fill(){$("host").value=S.host;$("port").value=S.port;$("fs").value=S.fs;$("theme").value=S.theme;$("view").value=S.view;$("showNext").checked=S.showNext;$("mirror").checked=S.mirror;$("demo").checked=S.demo}
+$("gear").onclick=()=>{fill();sheet.classList.toggle("open")};
+$("save").onclick=()=>{
+  S.host=$("host").value.trim();S.port=$("port").value.trim()||"50000";S.fs=$("fs").value;S.theme=$("theme").value;S.view=$("view").value;
+  S.showNext=$("showNext").checked;S.mirror=$("mirror").checked;S.demo=$("demo").checked;
+  if(S.demo){setSlide(demo[0][0],demo[0][1])}else{setSlide("","");$("cur").className="empty";$("cur").textContent="Menunggu slide…";setTimer("");setMsg("");setPic("");$("title").textContent=""}
+  save();apply();sheet.classList.remove("open");timerPoll=0;poll();
+};
+$("fs").oninput=e=>{S.fs=e.target.value;apply()};
+$("full").onclick=()=>{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||(()=>alert("Di iPhone: Share → Add to Home Screen untuk mode layar penuh.")))?.call(d)};
+let wl=null;
+async function keepAwake(){try{if("wakeLock"in navigator)wl=await navigator.wakeLock.request("screen")}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)keepAwake()});
+document.addEventListener("click",keepAwake,{once:true});
+
+apply();
+if(!S.host&&!S.demo){fill();sheet.classList.add("open")}
+</script>
+</body>
+</html>
